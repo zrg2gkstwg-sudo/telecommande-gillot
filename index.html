@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>Télécommande GILLOT</title>
+<style>
+  /* ---------- Style général : pensé pour un téléphone en portrait ---------- */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 12px 12px 130px;   /* place en bas pour le bouton d'urgence */
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #111827; color: #f3f4f6;
+    user-select: none; -webkit-user-select: none;
+  }
+  h1 { font-size: 1.25rem; margin: 4px 0 12px; }
+  h2 { font-size: 1rem; margin: 18px 0 8px; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 14px;
+    min-height: 64px; padding: 10px; color: #fff; background: #374151;
+    touch-action: manipulation;
+  }
+  button:active { filter: brightness(1.3); transform: scale(.98); }
+  button:disabled { opacity: .35; }
+
+  .ligne { display: flex; gap: 10px; align-items: center; }
+  #btnConnecter { flex: 1; background: #2563eb; font-size: 1.1rem; }
+  #voyant { width: 22px; height: 22px; border-radius: 50%; background: #6b7280; flex: none; }
+  #voyant.ok { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  #voyant.encours { background: #f59e0b; }
+  #texteConnexion { font-size: .95rem; margin-top: 6px; color: #d1d5db; }
+
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grille button { background: #1f6f5c; font-size: 1.05rem; }
+  #btnRetour { grid-column: span 2; background: #7c3aed; }
+  #btnBase { grid-column: span 2; background: #374151; min-height: 48px; font-size: .9rem; }
+
+  /* Pilotage manuel : croix directionnelle */
+  .croix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .croix button { min-height: 76px; font-size: 1.05rem; background: #4b5563; }
+  .croix .stop { background: #b45309; }
+
+  /* Interrupteur arrêt automatique */
+  .interrupteur { display: flex; justify-content: space-between; align-items: center;
+    background: #1f2937; border-radius: 14px; padding: 14px; gap: 12px; }
+  .interrupteur input { width: 56px; height: 32px; flex: none; accent-color: #22c55e; }
+
+  /* Panneau d'infos */
+  .infos { background: #1f2937; border-radius: 14px; padding: 12px 14px; }
+  .infos div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #374151; }
+  .infos div:last-child { border-bottom: 0; }
+  .infos span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* Bandeaux d'alerte */
+  .alerte { background: #7f1d1d; border: 2px solid #ef4444; border-radius: 14px; padding: 12px; margin-bottom: 12px; line-height: 1.4; }
+  .cache { display: none; }
+
+  /* BOUTON D'URGENCE : fixé en bas, toujours visible */
+  #btnUrgence {
+    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 10;
+    min-height: 100px; font-size: 1.6rem; letter-spacing: .04em;
+    background: #dc2626; border: 4px solid #fecaca; border-radius: 20px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.6);
+    margin-bottom: env(safe-area-inset-bottom);
+  }
+  #btnUrgence.actif { background: #991b1b; animation: clignote 0.8s infinite; }
+  @keyframes clignote { 50% { border-color: #dc2626; } }
+</style>
+</head>
+<body>
+
+<h1>🚗 Télécommande GILLOT</h1>
+
+<!-- Message si le navigateur ne gère pas le Bluetooth -->
+<div id="alerteNavigateur" class="alerte cache"></div>
+<!-- Message si l'arrêt d'urgence ou l'arrêt automatique est actif -->
+<div id="alerteVoiture" class="alerte cache"></div>
+
+<!-- ---------- Connexion ---------- -->
+<div class="ligne">
+  <div id="voyant"></div>
+  <button id="btnConnecter">Connecter</button>
+</div>
+<div id="texteConnexion">Déconnecté</div>
+
+<!-- ---------- Scénarios ---------- -->
+<h2>Scénarios</h2>
+<div class="grille">
+  <button class="scenario" data-nom="huit">Huit</button>
+  <button class="scenario" data-nom="cercle">Cercle</button>
+  <button class="scenario" data-nom="carre">Carré</button>
+  <button class="scenario" data-nom="slalom">Slalom</button>
+  <button class="scenario" data-nom="aller_retour">Aller-retour</button>
+  <button class="scenario" data-nom="aleatoire">Aléatoire</button>
+  <button id="btnRetour" class="commande">🏠 Retour à la base</button>
+  <button id="btnBase" class="commande">📍 Position actuelle = base</button>
+</div>
+
+<!-- ---------- Pilotage manuel (maintenir appuyé) ---------- -->
+<h2>Pilotage manuel (maintenir appuyé)</h2>
+<div class="croix">
+  <span></span>
+  <button class="manuel" data-appui="M:AV" data-relache="M:N">▲<br>Avancer</button>
+  <span></span>
+  <button class="manuel" data-appui="M:G" data-relache="M:C">◀<br>Gauche</button>
+  <button class="manuel stop" data-appui="M:STOP">■<br>Stop</button>
+  <button class="manuel" data-appui="M:D" data-relache="M:C">▶<br>Droite</button>
+  <span></span>
+  <button class="manuel" data-appui="M:AR" data-relache="M:N">▼<br>Reculer</button>
+  <span></span>
+</div>
+
+<!-- ---------- Arrêt automatique ---------- -->
+<h2>Sécurité</h2>
+<label class="interrupteur">
+  <span>Arrêt automatique si perte de connexion</span>
+  <input type="checkbox" id="chkAuto" checked>
+</label>
+
+<!-- ---------- Infos en direct ---------- -->
+<h2>Infos en direct</h2>
+<div class="infos">
+  <div><span>Connexion</span><span id="iConnexion">déconnecté</span></div>
+  <div><span>Mode</span><span id="iMode">–</span></div>
+  <div><span>Segment</span><span id="iSegment">–</span></div>
+  <div><span>Temps restant segment</span><span id="iResteSeg">–</span></div>
+  <div><span>Temps restant total</span><span id="iResteTot">–</span></div>
+  <div><span>Tension vitesse</span><span id="iVit">–</span></div>
+  <div><span>Tension direction</span><span id="iDir">–</span></div>
+  <div><span>Arrêt automatique</span><span id="iAuto">–</span></div>
+  <div><span>Arrêt d'urgence</span><span id="iUrg">–</span></div>
+</div>
+
+<!-- ---------- ARRÊT D'URGENCE ---------- -->
+<button id="btnUrgence">⛔ ARRÊT D'URGENCE</button>
+
+<script>
+// =====================================================================
+// Identifiants BLE : les MÊMES que dans telecommande_ble.ino
+// =====================================================================
+const NOM_BLE      = "GILLOT-Traxxas";
+const UUID_SERVICE = "6e400001-1a2b-4c3d-8e9f-475f494c4c54";
+const UUID_CMD     = "6e400002-1a2b-4c3d-8e9f-475f494c4c54";
+const UUID_ETAT    = "6e400003-1a2b-4c3d-8e9f-475f494c4c54";
+
+const NOMS_SCENARIOS = ["aucun", "Huit", "Cercle", "Carré", "Slalom", "Aller-retour",
+                        "Aléatoire", "Retour à la base", "Manuel"];
+const NOMS_MODES = { 0: "à l'arrêt", 1: "scénario", 3: "manuel" };
+
+let appareil = null, carCmd = null, carEtat = null;
+let minuterieVie = null;
+const $ = (id) => document.getElementById(id);
+
+// =====================================================================
+// 1. Le navigateur gère-t-il le Bluetooth ?
+// =====================================================================
+function verifierNavigateur() {
+  const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  let message = "";
+  if (!window.isSecureContext) {
+    message = "⚠️ Cette page doit être ouverte en <b>HTTPS</b> (par exemple avec GitHub Pages), sinon le Bluetooth est bloqué.";
+  } else if (!navigator.bluetooth) {
+    message = iPhone
+      ? "⚠️ Safari et Chrome sur iPhone ne gèrent pas le Bluetooth web.<br>Installez l'application gratuite <b>Bluefy</b> (App Store) et ouvrez cette page dedans."
+      : "⚠️ Ce navigateur ne gère pas le Bluetooth web.<br>Utilisez <b>Chrome</b> sur Android (Bluetooth et localisation activés).";
+  }
+  if (message) {
+    $("alerteNavigateur").innerHTML = message;
+    $("alerteNavigateur").classList.remove("cache");
+    $("btnConnecter").disabled = true;
+  }
+}
+
+// =====================================================================
+// 2. File d'envoi : le Bluetooth n'accepte qu'une écriture à la fois
+// =====================================================================
+let file = [];          // commandes en attente
+let envoiEnCours = false;
+
+function envoyer(texte, prioritaire = false) {
+  if (!carCmd) return;
+  if (prioritaire) file = [texte];         // l'urgence efface tout ce qui attend
+  else file.push(texte);
+  traiterFile();
+}
+
+async function traiterFile() {
+  if (envoiEnCours) return;
+  envoiEnCours = true;
+  while (file.length > 0 && carCmd) {
+    const texte = file.shift();
+    try {
+      const octets = new TextEncoder().encode(texte);
+      if (texte === "P" && carCmd.writeValueWithoutResponse) {
+        await carCmd.writeValueWithoutResponse(octets);   // signal de vie : rapide
+      } else if (carCmd.writeValueWithResponse) {
+        await carCmd.writeValueWithResponse(octets);      // commande : avec accusé
+      } else {
+        await carCmd.writeValue(octets);                  // anciens navigateurs
+      }
+    } catch (e) {
+      console.warn("Envoi impossible :", texte, e);
+    }
+  }
+  envoiEnCours = false;
+}
+
+// =====================================================================
+// 3. Connexion / déconnexion
+// =====================================================================
+async function connecter() {
+  if (appareil && appareil.gatt.connected) {   // déjà connecté : on se déconnecte
+    appareil.gatt.disconnect();
+    return;
+  }
+  try {
+    afficherConnexion("encours", "Recherche de la voiture…");
+    appareil = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: NOM_BLE }, { services: [UUID_SERVICE] }],
+      optionalServices: [UUID_SERVICE]
+    });
+    appareil.addEventListener("gattserverdisconnected", surDeconnexion);
+    afficherConnexion("encours", "Connexion à " + appareil.name + "…");
+    const serveur = await appareil.gatt.connect();
+    const service = await serveur.getPrimaryService(UUID_SERVICE);
+    carCmd  = await service.getCharacteristic(UUID_CMD);
+    carEtat = await service.getCharacteristic(UUID_ETAT);
+    carEtat.addEventListener("characteristicvaluechanged", surEtat);
+    await carEtat.startNotifications();
+
+    afficherConnexion("ok", "Connecté à " + appareil.name);
+    envoyer("A:" + ($("chkAuto").checked ? "1" : "0"));  // l'ESP32 prend le réglage de la page
+    // Signal de vie toutes les 200 ms (sans lui, l'ESP32 arrête la voiture après 500 ms)
+    minuterieVie = setInterval(() => { if (!envoiEnCours) envoyer("P"); }, 200);
+  } catch (e) {
+    console.warn(e);
+    afficherConnexion("", e.name === "NotFoundError" ? "Aucune voiture choisie" : "Échec : " + e.message);
+    carCmd = null;
+  }
+}
+
+function surDeconnexion() {
+  clearInterval(minuterieVie);
+  carCmd = carEtat = null;
+  file = [];
+  envoiEnCours = false;
+  afficherConnexion("", "Connexion perdue — appuyez sur Connecter");
+}
+
+function afficherConnexion(classe, texte) {
+  $("voyant").className = classe;
+  $("texteConnexion").textContent = texte;
+  $("iConnexion").textContent = classe === "ok" ? "connecté" : (classe === "encours" ? "en cours…" : "déconnecté");
+  $("btnConnecter").textContent = classe === "ok" ? "Déconnecter" : "Connecter";
+  document.querySelectorAll(".scenario, .commande, .manuel").forEach(b => b.disabled = classe !== "ok");
+}
+
+// =====================================================================
+// 4. Réception de l'état (13 octets, voir envoyerEtat() dans le .ino)
+// =====================================================================
+function surEtat(evt) {
+  const d = evt.target.value;           // DataView
+  if (d.byteLength < 13) return;
+  const mode  = d.getUint8(0);
+  const id    = d.getUint8(1);
+  const seg   = d.getUint8(2), nbSeg = d.getUint8(3);
+  const resteSeg = d.getUint16(4, true) / 1000;   // s
+  const resteTot = d.getUint16(6, true) / 10;     // s
+  const vVit  = d.getUint16(8, true) / 1000;      // V
+  const vDir  = d.getUint16(10, true) / 1000;     // V
+  const bits  = d.getUint8(12);
+  const auto = (bits & 1) !== 0, urgence = (bits & 2) !== 0, perte = (bits & 4) !== 0;
+
+  $("iMode").textContent = mode === 1 ? (NOMS_SCENARIOS[id] || "?") : (NOMS_MODES[mode] || "?");
+  $("iSegment").textContent  = nbSeg ? `${seg} / ${nbSeg}` : "–";
+  $("iResteSeg").textContent = nbSeg ? resteSeg.toFixed(1) + " s" : "–";
+  $("iResteTot").textContent = nbSeg ? resteTot.toFixed(1) + " s" : "–";
+  $("iVit").textContent = vVit.toFixed(2) + " V";
+  $("iDir").textContent = vDir.toFixed(2) + " V";
+  $("iAuto").textContent = auto ? "activé" : "DÉSACTIVÉ";
+  $("iUrg").textContent  = urgence ? "ACTIF" : "non";
+  $("chkAuto").checked = auto;
+  $("btnUrgence").classList.toggle("actif", urgence);
+
+  const alerte = $("alerteVoiture");
+  if (urgence || perte) {
+    alerte.textContent = urgence
+      ? "⛔ Arrêt d'urgence actif. Lancez un scénario ou le pilotage manuel pour repartir."
+      : "⚠️ La liaison a été perdue : la voiture s'est arrêtée automatiquement.";
+    alerte.classList.remove("cache");
+  } else {
+    alerte.classList.add("cache");
+  }
+}
+
+// =====================================================================
+// 5. Boutons
+// =====================================================================
+$("btnConnecter").addEventListener("click", connecter);
+
+// Arrêt d'urgence : réagit dès l'appui du doigt (pointerdown), pas au relâché
+$("btnUrgence").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  envoyer("U", true);
+  if (navigator.vibrate) navigator.vibrate(200);
+});
+
+document.querySelectorAll(".scenario").forEach(b =>
+  b.addEventListener("click", () => envoyer("S:" + b.dataset.nom)));
+$("btnRetour").addEventListener("click", () => envoyer("R"));
+$("btnBase").addEventListener("click", () => envoyer("Z"));
+$("chkAuto").addEventListener("change", (e) => envoyer("A:" + (e.target.checked ? "1" : "0")));
+
+// Pilotage manuel : on appuie = ordre, on relâche = retour au neutre / au centre
+document.querySelectorAll(".manuel").forEach(b => {
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); envoyer(b.dataset.appui); });
+  const relacher = () => { if (b.dataset.relache) envoyer(b.dataset.relache); };
+  b.addEventListener("pointerup", relacher);
+  b.addEventListener("pointercancel", relacher);
+  b.addEventListener("pointerleave", (e) => { if (e.buttons) relacher(); });
+  b.addEventListener("contextmenu", (e) => e.preventDefault()); // pas de menu sur appui long
+});
+
+verifierNavigateur();
+afficherConnexion("", "Déconnecté");
+</script>
+</body>
+</html>
