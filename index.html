@@ -40,6 +40,9 @@
   .croix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .croix button { min-height: 76px; font-size: 1.05rem; background: #4b5563; }
   .croix .stop { background: #b45309; }
+  /* Pas de défilement ni d'appui long sur ces boutons : sinon le navigateur
+     « annule » l'appui au bout d'un instant et la voiture repasse au neutre */
+  .croix button, #btnUrgence { touch-action: none; -webkit-touch-callout: none; }
 
   /* Interrupteur arrêt automatique */
   .interrupteur { display: flex; justify-content: space-between; align-items: center;
@@ -87,6 +90,8 @@
 <!-- ---------- Scénarios ---------- -->
 <h2>Scénarios</h2>
 <div class="grille">
+  <button class="scenario" data-nom="huit_equipe" style="grid-column: span 2; background:#15803d">⭐ Votre 8 compact (dernier code)</button>
+  <button class="scenario" data-nom="huit_ferme" style="grid-column: span 2">Votre 8 fermé 270° (version d'avant)</button>
   <button class="scenario" data-nom="huit">Huit</button>
   <button class="scenario" data-nom="cercle">Cercle</button>
   <button class="scenario" data-nom="carre">Carré</button>
@@ -145,7 +150,7 @@ const UUID_CMD     = "6e400002-1a2b-4c3d-8e9f-475f494c4c54";
 const UUID_ETAT    = "6e400003-1a2b-4c3d-8e9f-475f494c4c54";
 
 const NOMS_SCENARIOS = ["aucun", "Huit", "Cercle", "Carré", "Slalom", "Aller-retour",
-                        "Aléatoire", "Retour à la base", "Manuel"];
+                        "Aléatoire", "Votre 8 compact", "Votre 8 fermé 270°", "Retour à la base", "Manuel"];
 const NOMS_MODES = { 0: "à l'arrêt", 1: "scénario", 3: "manuel" };
 
 let appareil = null, carCmd = null, carEtat = null;
